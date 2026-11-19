@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calculator</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:#1c1c1e;color:#eee;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans",Meiryo,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+[hidden]{display:none!important}
+
+/* 電卓 */
+#calc{height:100%;display:flex;align-items:center;justify-content:center;padding:16px}
+.calc-box{width:100%;max-width:340px}
+.calc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:13px;color:#999}
+.switch{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.switch input{display:none}
+.switch .track{width:34px;height:20px;border-radius:10px;background:#3a3a3c;position:relative;transition:.2s}
+.switch .track::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#bbb;transition:.2s}
+.switch input:checked + .track{background:#6b7280}
+.switch input:checked + .track::after{left:16px;background:#fff}
+#display{background:#2a2a2c;border-radius:10px;padding:18px 16px;text-align:right;font-size:44px;min-height:84px;overflow:hidden;white-space:nowrap;display:flex;align-items:flex-end;justify-content:flex-end;font-variant-numeric:tabular-nums}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.keys button{height:62px;border-radius:10px;background:#333336;font-size:22px;transition:background .1s}
+.keys button:active{background:#4a4a4e}
+.keys .fn{background:#444448}
+.keys .op{background:#55555a}
+.keys .eq{background:#d8d8dc;color:#1c1c1e}
+.keys .eq:active{background:#fff}
+.keys .zero{grid-column:span 2}
+
+/* 一覧 */
+#list{position:fixed;inset:0;display:flex;flex-direction:column;background:#1c1c1e}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#242426;border-bottom:1px solid #333}
+.bar .btn{background:#3a3a3c;border-radius:8px;padding:8px 14px;font-size:14px}
+.bar .btn:hover{background:#48484b}
+.bar input{flex:1;min-width:0;background:#1c1c1e;border:1px solid #3a3a3c;border-radius:8px;padding:9px 12px;color:#eee;font:inherit;font-size:14px;outline:none}
+.bar input:focus{border-color:#777}
+.bar .count{font-size:12px;color:#999;white-space:nowrap}
+#grid{flex:1;overflow-y:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;align-content:start;grid-auto-rows:max-content}
+.card{width:100%;height:auto;background:#2a2a2c;border-radius:10px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+.card:hover{background:#343437}
+.card .img{width:100%;flex:none;aspect-ratio:1/1;background:#222;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.card .ph{font-size:28px;color:#555}
+.card .meta{padding:8px 10px;flex:none}
+.card .name{font-size:13px;line-height:1.3;word-break:break-word}
+.card .code{font-size:11px;color:#888;margin-top:2px}
+.empty{grid-column:1/-1;text-align:center;color:#888;padding:40px 0;font-size:14px}
+
+/* プレイヤー */
+#player{position:fixed;inset:0;display:flex;flex-direction:column;background:#000;z-index:10}
+#player .title{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#frame{flex:1;width:100%;border:0;background:#000}
+</style>
+</head>
+<body>
+
+<div id="calc">
+  <div class="calc-box">
+    <div class="calc-head">
+      <span>Calculator</span>
+      <label class="switch"><span>CodeMode</span><input type="checkbox" id="codeMode"><span class="track"></span></label>
+    </div>
+    <div id="display">0</div>
+    <div class="keys" id="keys">
+      <button class="fn" data-k="AC">AC</button>
+      <button class="fn" data-k="sign">±</button>
+      <button class="fn" data-k="pct">%</button>
+      <button class="op" data-k="/">÷</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button class="op" data-k="*">×</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button class="op" data-k="-">−</button>
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button class="op" data-k="+">+</button>
+      <button class="zero" data-k="0">0</button>
+      <button data-k=".">.</button>
+      <button class="eq" data-k="=">=</button>
+    </div>
+  </div>
+</div>
+
+<div id="list" hidden>
+  <div class="bar">
+    <button class="btn" id="closeList">← Back</button>
+    <input id="search" type="search" placeholder="Search by name or code" autocomplete="off">
+    <span class="count" id="count"></span>
+  </div>
+  <div id="grid"></div>
+</div>
+
+<div id="player" hidden>
+  <div class="bar">
+    <button class="btn" id="closePlayer">← List</button>
+    <span class="title" id="ptitle"></span>
+    <button class="btn" id="reload">Reload</button>
+    <button class="btn" id="full">Fullscreen</button>
+  </div>
+  <iframe id="frame" allow="fullscreen; autoplay; gamepad; clipboard-write" allowfullscreen referrerpolicy="no-referrer"></iframe>
+</div>
+
+<script>
+// データ(iframe と thumb は base64)
+const RAW = [["1001","10 Minutes Till Dawn","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC8xMC1taW51dGVzLXRpbGwtZGF3bi9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC8xMC1taW51dGVzLXRpbGwtZGF3bi9zcGxhc2gucG5n"],["1002","1v1.LOL","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC8xdjEtbG9sL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC8xdjEtbG9sL3NwbGFzaC5wbmc="],["1003","1 on 1 Soccer","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC8xdjEtc29jY2VyL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC8xdjEtc29jY2VyL2xvZ28uanBn"],["1004","2048","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC8yMDQ4L2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC8yMDQ4L3RodW1iLnBuZw=="],["1005","3D Bowling","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC8zZC1ib3dsaW5nL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC8zZC1ib3dsaW5nL2xvZ28uanBn"],["1006","8 Ball","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC84LWJhbGwvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC84LWJhbGwvdG1wLzhCYWxsQmlsbGlhcmRzQ2xhc3NpY1RlYXNlci5qcGc="],["1007","99 Nights in The Forest","aHR0cHM6Ly9zdC44Z2FtZXMubmV0LzcvOGcvaWdyYS1vbGVuLWx5dWRvZWQtOTktbm9jaGVqLXYtbGVzdS8=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L21lZGlhLzk5LW5pZ2h0cy1pbi1mb3Jlc3QuanBn"],["1009","Ages of Conflict","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hZ2VzLW9mLWNvbmZsaWN0L2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hZ2VzLW9mLWNvbmZsaWN0L3NwbGFzaC5qcGc="],["1010","Among Us","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hbW9uZy11cy9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hbW9uZy11cy9yZWQucG5n"],["1011","Angry Sharks","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hbmdyeS1zaGFya3MvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hbmdyeS1zaGFya3MvYXNzZXRzL2Zhdmljb24vaWNvbi01MTJ4NTEyLnBuZw=="],["1012","Apple Shooter","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hcHBsZS1zaG9vdGVyL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hcHBsZS1zaG9vdGVyL1VudGl0bGVkLmpwZw=="],["1013","Aquapark Slides","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hcXVhcGFyay1zbGlkZXMvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hcXVhcGFyay1zbGlkZXMvc3BsYXNoLnBuZw=="],["1014","Arcane Archer","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hcmNhbmUtYXJjaGVyL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hcmNhbmUtYXJjaGVyL2xvZ28uYXZpZg=="],["1015","Awesome Tanks 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hd2Vzb21lLXRhbmtzLTIvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9hd2Vzb21lLXRhbmtzLTIvbG9nby5qcGc="],["1016","Backrooms","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWNrcm9vbXMvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWNrcm9vbXMvaW1nL3NwbGFzaC5qcGc="],["1017","Backrooms 2D","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWNrcm9vbXMtMmQvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWNrcm9vbXMtMmQvQmFja3Jvb21zMkQucG5n"],["1018","Bacon May Die","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWNvbi1tYXktZGllL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWNvbi1tYXktZGllL0JhY29uTWF5RGllLnBuZw=="],["1019","Bad Ice Cream","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWQtaWNlLWNyZWFtL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWQtaWNlLWNyZWFtL2JhZC1pY2UtY3JlYW0ucG5n"],["1020","Baldi's Basics","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWxkaXMtYmFzaWNzL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWxkaXMtYmFzaWNzL3NwbGFzaC5wbmc="],["1021","Ballistic","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWxsaXN0aWMvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYWxsaXN0aWMvbG9nby5qcGc="],["1022","Basket Random","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYXNrZXQtcmFuZG9tL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYXNrZXQtcmFuZG9tL0Jhc2tldFJhbmRvbS5wbmc="],["1023","Basketball Stars","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYXNrZXRiYWxsLXN0YXJzL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iYXNrZXRiYWxsLXN0YXJzL2Fzc2V0cy9pbWFnZXMvYmFza2V0YmFsbC1zdGFycy5wbmc="],["1024","Big Tower Tiny Square","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iaWctdG93ZXItdGlueS1zcXVhcmUvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iaWctdG93ZXItdGlueS1zcXVhcmUvaW1hZ2VzLnBuZw=="],["1025","Bitcoin Clicker","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iaXRjb2luLWNsaWNrZXIvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9iaXRjb2luLWNsaWNrZXIvQml0Y29pbkNsaWNrZXIucG5n"],["1027","Bloons TD 4","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ibG9vbnN0ZC00L2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ibG9vbnN0ZC00L2xvZ28uanBn"],["1028","Bloxorz","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ibG94b3JzL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ibG94b3JzL2Jsb2NrLnBuZw=="],["1029","Blumgi Rocket","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ibHVtZ2ktcm9ja2V0L2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ibHVtZ2ktcm9ja2V0L3RodW1iLnBuZw=="],["1030","Blumgi Slime","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ibHVtZ2ktc2xpbWUvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ibHVtZ2ktc2xpbWUvbG9nby5qcGc="],["1031","Bob the Robber 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ib2ItdGhlLXJvYmJlci0yL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ib2ItdGhlLXJvYmJlci0yL3NwbGFzaC5qcGVn"],["1032","Bottle Flip","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ib3R0bGUtZmxpcC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ib3R0bGUtZmxpcC9pY29ucy9pY29uLTI1Ni5wbmc="],["1033","Boxel Rebound","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ib3hlbC1yZWJvdW5kL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ib3hlbC1yZWJvdW5kL2xvZ28uanBn"],["1034","Boxing Random","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ib3hpbmctcmFuZG9tL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ib3hpbmctcmFuZG9tLzUxMng1MTIuanBn"],["1035","Cars Simulator","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jYXJzLXNpbXVsYXRvci9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jYXJzLXNpbXVsYXRvci9zcGxhc2gucG5n"],["1036","circloO","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jaXJjbG8vZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jaXJjbG8vaW1nL2Rvd25sb2FkLnBuZw=="],["1037","circloO 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jaXJjbG8tMi9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jaXJjbG8tMi90aHVtdi5wbmc="],["1038","Climb Over It","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jbGltYi1vdmVyLWl0L2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jbGltYi1vdmVyLWl0L3RodW1iLmpwZw=="],["1039","Cluster Rush","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jbHVzdGVyLXJ1c2gvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jbHVzdGVyLXJ1c2gvc3BsYXNoLnBuZw=="],["1040","Cookie Clicker","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jb29raWUtY2xpY2tlci9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jb29raWUtY2xpY2tlci90aHVtYi5wbmc="],["1041","Core Ball","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jb3JlLWJhbGwvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jb3JlLWJhbGwvcHJfc291cmNlLnBuZw=="],["1042","Crazy Cars","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jcmF6eS1jYXJzL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jcmF6eS1jYXJzL2xvZ28uanBn"],["1043","Crossy Road","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jcm9zc3ktcm9hZC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jcm9zc3ktcm9hZC9jcm9zc3lyb2FkLnBuZw=="],["1044","CS:GO Clicker","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jc2dvLWNsaWNrZXIvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jc2dvLWNsaWNrZXIvbG9nby5wbmc="],["1045","Deal or No Deal","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kZWFsLW9yLW5vLWRlYWwvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kZWFsLW9yLW5vLWRlYWwvaW5kZXguanBn"],["1046","Death Run 3D","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kZWF0aC1ydW4tM2QvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kZWF0aC1ydW4tM2QvaW1nL2RlYXRoLnBuZw=="],["1047","Doge Miner","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kb2dlLW1pbmVyL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kb2dlLW1pbmVyL2ltZy9kb2dlbWluZXJfMzAweDMwMC5wbmc="],["1048","Doodle Jump","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kb29kbGUtanVtcC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kb29kbGUtanVtcC9kb29kbGUucG5n"],["1049","Draw the Hill","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kcmF3LXRoZS1oaWxsL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kcmF3LXRoZS1oaWxsL2ljb25zL2ljb24tNTEyLnBuZw=="],["1050","Drift Boss","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kcmlmdC1ib3NzL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kcmlmdC1ib3NzL2RyaWZ0LWJvc3MucG5n"],["1051","Drive Mad","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kcml2ZS1tYWQvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kcml2ZS1tYWQvbG9nby5qcGc="],["1052","Duck Life 4","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kdWNrLWxpZmUtNC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9kdWNrLWxpZmUtNC9zcGxhc2guanBn"],["1053","Elastic Face","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9lbGFzdGljLWZhY2UvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9lbGFzdGljLWZhY2UvRWxhc3RpY0ZhY2UucG5n"],["1054","Fireboy and Watergirl","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9maXJlLWJveS13YXRlci1naXJsL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9maXJlLWJveS13YXRlci1naXJsL2xvZ28uanBlZw=="],["1055","Flappy Bird","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mbGFwcHktYmlyZC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mbGFwcHktYmlyZC90aHVtYi5wbmc="],["1056","Flash Tetris","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mbGFzaC10ZXRyaXMvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mbGFzaC10ZXRyaXMvZmxhc2h0ZXRyaXMucG5n"],["1057","Five Nights at Freddys","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mbmFmL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mbmFmL2xvZ28uanBn"],["1058","fnaf 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mbmFmL2ZuYWYtMi5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mbmFmL2ZuYWYtMi5qcGc="],["1059","Football Legends","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mb290YmFsbC1sZWdlbmRzL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mb290YmFsbC1sZWdlbmRzL2xvZ28uanBn"],["1060","Football Strike","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mb290YmFsbC1zdHJpa2UvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mb290YmFsbC1zdHJpa2UvbG9nby5qcGc="],["1061","Fruit Ninja","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mcnVpdC1uaW5qYS9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mcnVpdC1uaW5qYS9sb2dvLmpwZw=="],["1062","Funny Shooter 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mdW5ueS1zaG9vdGVyLTIvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9mdW5ueS1zaG9vdGVyLTIvdGh1bWIucG5n"],["1063","Geometry Dash","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9nZW9tZXRyeS1kYXNoL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9nZW9tZXRyeS1kYXNoL2dlb3NjcmF0Y2hpY29uLnBuZw=="],["1064","Getaway Shootout","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9nZXRhd2F5LXNob290b3V0L2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9nZXRhd2F5LXNob290b3V0L2ltZy9pbWFnZXMuanBn"],["1065","Getting Over It","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9nZXR0aW5nLW92ZXItaXQvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9nZXR0aW5nLW92ZXItaXQvR2V0dGluZ092ZXJJdC5wbmc="],["1066","Google Feud","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9nb29nbGUtZmV1ZC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9nb29nbGUtZmV1ZC9zcGxhc2gucG5n"],["1067","Idle Breakout","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9pZGxlLWJyZWFrb3V0L2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9pZGxlLWJyZWFrb3V0L2ltZy90aHVtYm5haWwucG5n"],["1068","Idle Mining Empire","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9pZGxlLW1pbmluZy9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9pZGxlLW1pbmluZy9sb2dvLmpwZw=="],["1069","Iron Snout","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9pcm9uLXNub3V0L2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9pcm9uLXNub3V0L0lyb25Tbm91dC5wbmc="],["1070","JustFall.LOL","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9qdXN0LWZhbGwvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9qdXN0LWZhbGwvdW5uYW1lZC5wbmc="],["1071","Learn to Fly","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9sZWFybi10by1mbHkvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9sZWFybi10by1mbHkvbGVhcm50b2ZseS5wbmc="],["1072","Mario Bros","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tYXJpby1icm9zL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tYXJpby1icm9zL05ld1N1cGVyTWFyaW9Ccm9zLnBuZw=="],["1073","Merge Round Racers","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tZXJnZS1yb3VuZC1yYWNlcnMvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tZXJnZS1yb3VuZC1yYWNlcnMvc3BsYXNoLnBuZw=="],["1074","Minecraft 1.5","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9taW5lY3JhZnQtMTUvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9taW5lY3JhZnQtMTUvc3BsYXNoLmpwZWc="],["1075","Minecraft 1.8","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9taW5lY3JhZnQtMTgvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9taW5lY3JhZnQtMTgvc3BsYXNoLnBuZw=="],["1076","Mini-putt","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9taW5pcHV0dC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9taW5pcHV0dC9taW5pcHV0dC5wbmc="],["1077","Moto X3M","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tb3RveDNtL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tb3RveDNtL3NwbGFzaC5qcGc="],["1078","Moto X3M Pool Party","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tb3RveDNtLXBvb2wvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tb3RveDNtLXBvb2wvc3BsYXNoLmpwZw=="],["1079","Moto X3M Spooky","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tb3RveDNtLXNwb29reS9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tb3RveDNtLXNwb29reS9zcGxhc2guanBlZw=="],["1080","Moto X3M Winter","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tb3RveDNtLXdpbnRlci9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tb3RveDNtLXdpbnRlci9kb3dubG9hZC5qcGVn"],["1081","Moto X3M 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tb3RveDNtMi9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tb3RveDNtL3NwbGFzaC5qcGc="],["1082","Mr Bullet","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tci1idWxsZXQvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9tci1idWxsZXQvaWNvbi0yNTYucG5n"],["1083","n-gon","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9uLWdvbi9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9uLWdvbi9ib3QucG5n"],["1084","Nut Simulator","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9udXQtc2ltdWxhdG9yL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9udXQtc2ltdWxhdG9yL051dFNpbXVsYXRvci5wbmc="],["1085","OvO","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9vdm8vZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9vdm8vb3ZvLnBuZw=="],["1086","OvO 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9vdm8tMi9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9vdm8tMi9sb2dvLmpwZw=="],["1087","OvO Dimensions","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9vdm8tZGltZW5zaW9ucy9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9vdm8tZGltZW5zaW9ucy9sb2dvLmpwZw=="],["1088","Paper.io 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9wYXBlci1pby0yL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9wYXBlci1pby0yL2ltYWdlcy9pY29uNTEyLnBuZw=="],["1089","Paper.io 3","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9wYXBlci1pby0zL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9wYXBlci1pby0zL1BhcGVySW8zLnBuZw=="],["1090","Retro Bowl","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9yZXRyby1ib3dsL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9yZXRyby1ib3dsL2ltZy9pY29uLmpwZw=="],["1091","Retro Bowl College","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9yZXRyby1ib3dsLWNvbGxlZ2UvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9yZXRyby1ib3dsLWNvbGxlZ2UvdW5uYW1lZC5wbmc="],["1092","Rise Higher","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9yaXNlLWhpZ2hlci9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9yaXNlLWhpZ2hlci9SaXNlSGlnaGVyLnBuZw=="],["1093","Rooftop Snipers","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9yb29mdG9wLXNuaXBlcnMvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9yb29mdG9wLXNuaXBlcnMvaW1nL3RodW1iLnBuZw=="],["1094","Scrap Metal","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zY3JhcC1tZXRhbC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zY3JhcC1tZXRhbC9pbWcvc3BsYXNoLnBuZw=="],["1095","Slope","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zbG9wZS9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zbG9wZS9zbG9wZTQuanBlZw=="],["1096","Slope 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zbG9wZS0yL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zbG9wZS0yL3Nsb3BlLTItbG9nby5wbmc="],["1097","Snow Rider 3D","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zbm93LXJpZGUvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zbm93LXJpZGUvbG9nby5qcGc="],["1098","Snowbattle","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zbm93YmF0dGxlL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zbm93YmF0dGxlL2ltZy9sb2dvLnBuZw=="],["1099","Soccer Random","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zb2NjZXItcmFuZG9tL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zb2NjZXItcmFuZG9tL3VubmFtZWQucG5n"],["2001","Soccer Skills Euro Cup","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zb2NjZXItc2tpbGxzL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zb2NjZXItc2tpbGxzL3NwbGFzaC5wbmc="],["2002","Stack","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdGFjay9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdGFjay9zdGFjay5wbmc="],["2003","Steal A Brainrot","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdGVhbC1hLWJyYWlucm90L2VtYmVkLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdGVhbC1hLWJyYWlucm90L2xvZ28uanBn"],["2004","Stick Duel Battle","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdGljay1kdWVsLWJhdHRsZS9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdGljay1kdWVsLWJhdHRsZS81MTJ4NTEyLmpwZw=="],["2005","Stick Merge","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdGljay1tZXJnZS9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdGljay1tZXJnZS9zcGxhc2gucG5n"],["2006","Stickman Hook","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdGlja21hbi1ob29rL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdGlja21hbi1ob29rL3VubmFtZWQuanBn"],["2007","Subway Surfers","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdWJ3YXktc3VyZmVycy9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdWJ3YXktc3VyZmVycy1ueS9OZXdZb3JrSWNvbi5wbmc="],["2008","Subway Surfers New York","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdWJ3YXktc3VyZmVycy1ueS9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdWJ3YXktc3VyZmVycy1ueS9OZXdZb3JrSWNvbi5wbmc="],["2009","Super Mario 64","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdXBlci1tYXJpby02NC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdXBlci1tYXJpby02NC9sb2dvLmpmaWY="],["2010","Superhot","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdXBlcmhvdC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdXBlcmhvdC9ob3QuanBn"],["2011","Tag","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90YWcvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90YWcvbG9nby5qcGc="],["2012","Tanuki Sunset","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90YW51a2ktc3Vuc2V0L2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90YW51a2ktc3Vuc2V0L2ltZy9sb2dvLnBuZw=="],["2013","Temple Run 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90ZW1wbGUtcnVuLTIvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90ZW1wbGUtcnVuLTIvaW1nL29nLWljb24ucG5n"],["2014","Territorial","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90ZXJyaXRvcmlhbC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90ZXJyaXRvcmlhbC9UZXJyaXRvcmlhbC5wbmc="],["2015","There is No Game","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90aGVyZS1pcy1uby1nYW1lL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90aGVyZS1pcy1uby1nYW1lL2xvZ28ucG5n"],["2016","Tiny Fishing","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90aW55LWZpc2hpbmcvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90aW55LWZpc2hpbmcvdGlueS1maXNoaW5nLnBuZw=="],["2017","Trap Adventure 2","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90cmFwLWFkdmVudHVyZS0yL2VtYmVkLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90cmFwLWFkdmVudHVyZS0yL1RyYXBfQWR2ZW50dXJlXzIucG5n"],["2018","Tunnel Rush","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90dW5uZWwtcnVzaC9nYW1lLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90dW5uZWwtcnVzaC9pbWcvdHVubmVsLmpwZw=="],["2019","Volley Random","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC92b2xsZXktcmFuZG9tL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC92b2xsZXktcmFuZG9tL3NwbGFzaC5wbmc="],["2020","Wordle","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC93b3JkbGUvZ2FtZS5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC93b3JkbGUvaW1nL2xvZ29fMTkyeDE5Mi5wbmc="],["2021","World's Hardest Game","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC93b3JsZHMtaGFyZGVzdC1nYW1lL2dhbWUuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC93b3JsZHMtaGFyZGVzdC1nYW1lL2ltYWdlcy9zcGxhc2guanBn"],["2022","Eagle Craft","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9lYWdsZS1jcmFmdC9lbWJlZC5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9lYWdsZS1jcmFmdC9sb2dvLmpwZw=="],["2023","Ragdoll Archers","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9yYWdkb2xsLWFyY2hlcnMvZW1iZWQuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9yYWdkb2xsLWFyY2hlcnMvbG9nby5wbmc="],["2024","Grow A Garden","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ncm93LWEtZ2FyZGVuL2VtYmVkLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ncm93LWEtZ2FyZGVuL2xvZ28ucG5n"],["2025","Obby on a Bike","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9vYmJ5LW9uLWEtYmlrZS9lbWJlZC5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9vYmJ5LW9uLWEtYmlrZS9sb2dvLnBuZw=="],["2026","Twerk Race 3d","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90d2Vyay1yYWNlLTNkL2VtYmVkLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC90d2Vyay1yYWNlLTNkL2xvZ28ucG5n"],["2027","Survival Race","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdXJ2aXZhbC1yYWNlL2VtYmVkLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9zdXJ2aXZhbC1yYWNlL2xvZ28ucG5n"],["2028","Gunspin","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ndW5zcGluL2VtYmVkLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9ndW5zcGluL2xvZ28ucG5n"],["2029","Cuphead","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jdXBoZWFkL2VtYmVkLmh0bWw=","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9jdXBoZWFkL2xvZ28ucG5n"],["2030","Gladihoppers","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9nbGFkaWhvcHBlcnMvZW1iZWQuaHRtbA==","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9nbGFkaWhvcHBlcnMvbG9nby5wbmc="],["2031","Italian Brainrot Obby Parkour","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9pdGFsaWFuLWJyYWlucm90LW9iYnktcGFya291ci9lbWJlZC5odG1s","aHR0cHM6Ly9tYXRoLmdlZXQuaW4ubmV0L2dldC9pdGFsaWFuLWJyYWlucm90LW9iYnktcGFya291ci9sb2dvLnBuZw=="]];
+const dec = s => atob(s);
+const GAMES = RAW.map(r => ({ code: r[0], name: r[1], iframe: dec(r[2]), thumb: dec(r[3]) }));
+
+const $ = id => document.getElementById(id);
+const calc = $('calc'), list = $('list'), player = $('player');
+const display = $('display'), codeMode = $('codeMode');
+
+/* ---------- 電卓 ---------- */
+let cur = '0', prev = null, op = null, fresh = false, zeros = 0;
+
+function fmt(n){
+  if (!isFinite(n)) return 'Error';
+  return String(parseFloat(n.toPrecision(12)));
+}
+function show(){
+  display.textContent = cur;
+  const len = cur.length;
+  display.style.fontSize = len > 14 ? '24px' : len > 10 ? '32px' : '44px';
+}
+function calcOp(a, b, o){
+  switch(o){
+    case '+': return a + b;
+    case '-': return a - b;
+    case '*': return a * b;
+    case '/': return b === 0 ? NaN : a / b;
+  }
+  return b;
+}
+function resetCalc(){ cur = '0'; prev = null; op = null; fresh = false; show(); }
+
+function press(k){
+  // 0000 で一覧を開く(CodeMode が ON のときだけ)
+  zeros = (k === '0') ? zeros + 1 : 0;
+  if (codeMode.checked && zeros >= 4){
+    zeros = 0; resetCalc(); openList(); return;
+  }
+  if (cur === 'Error' && k !== 'AC') resetCalc();
+
+  if (/^[0-9]$/.test(k)){
+    if (fresh || cur === '0'){ cur = k; fresh = false; }
+    else if (cur.replace(/[-.]/g,'').length < 12) cur += k;
+  } else if (k === '.'){
+    if (fresh){ cur = '0.'; fresh = false; }
+    else if (!cur.includes('.')) cur += '.';
+  } else if (k === 'AC'){
+    resetCalc(); return;
+  } else if (k === 'sign'){
+    if (cur !== '0') cur = cur.startsWith('-') ? cur.slice(1) : '-' + cur;
+  } else if (k === 'pct'){
+    cur = fmt(Number(cur) / 100);
+  } else if (['+','-','*','/'].includes(k)){
+    if (op && !fresh){ cur = fmt(calcOp(prev, Number(cur), op)); }
+    prev = Number(cur); op = k; fresh = true;
+  } else if (k === '='){
+    if (op){ cur = fmt(calcOp(prev, Number(cur), op)); op = null; fresh = true; }
+  }
+  show();
+}
+
+$('keys').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) press(b.dataset.k);
+});
+
+document.addEventListener('keydown', e => {
+  if (!calc.hidden && list.hidden && player.hidden){
+    if (e.target === codeMode) return;
+    const k = e.key;
+    if (/^[0-9.]$/.test(k)) press(k);
+    else if (['+','-','*','/'].includes(k)) press(k);
+    else if (k === 'Enter' || k === '=') { e.preventDefault(); press('='); }
+    else if (k === 'Escape' || k === 'Delete') press('AC');
+    else if (k === 'Backspace'){
+      if (!fresh && cur.length > 1 && cur !== 'Error') cur = cur.slice(0,-1); else cur = '0';
+      zeros = 0; show();
+    }
+  } else if (e.key === 'Escape'){
+    if (!player.hidden) closePlayer();
+    else if (!list.hidden) closeList();
+  }
+});
+
+/* ---------- 一覧 ---------- */
+function render(q){
+  q = (q || '').trim().toLowerCase();
+  const items = q ? GAMES.filter(g => g.name.toLowerCase().includes(q) || g.code.includes(q)) : GAMES;
+  const grid = $('grid');
+  grid.textContent = '';
+  $('count').textContent = items.length + ' / ' + GAMES.length;
+  if (!items.length){
+    const d = document.createElement('div');
+    d.className = 'empty'; d.textContent = 'No results found';
+    grid.appendChild(d); return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const g of items){
+    const c = document.createElement('button');
+    c.className = 'card';
+    const img = document.createElement('div'); img.className = 'img';
+    const im = document.createElement('img');
+    im.loading = 'lazy'; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = g.thumb;
+    im.onerror = () => { img.textContent = ''; const p = document.createElement('span'); p.className = 'ph'; p.textContent = g.name.charAt(0); img.appendChild(p); };
+    img.appendChild(im);
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const n = document.createElement('div'); n.className = 'name'; n.textContent = g.name;
+    const cd = document.createElement('div'); cd.className = 'code'; cd.textContent = g.code;
+    meta.append(n, cd);
+    c.append(img, meta);
+    c.addEventListener('click', () => openGame(g));
+    frag.appendChild(c);
+  }
+  grid.appendChild(frag);
+}
+
+function openList(){
+  calc.hidden = true; list.hidden = false;
+  $('search').value = ''; render('');
+}
+function closeList(){
+  list.hidden = true; calc.hidden = false; resetCalc(); zeros = 0;
+}
+$('closeList').addEventListener('click', closeList);
+$('search').addEventListener('input', e => render(e.target.value));
+$('search').addEventListener('keydown', e => {
+  if (e.key === 'Enter'){
+    const q = e.target.value.trim();
+    const hit = GAMES.find(g => g.code === q) || (document.querySelectorAll('.card').length === 1 && GAMES.filter(g => g.name.toLowerCase().includes(q.toLowerCase()))[0]);
+    if (hit) openGame(hit);
+  }
+});
+
+/* ---------- プレイヤー ---------- */
+let current = null;
+function openGame(g){
+  current = g;
+  $('ptitle').textContent = g.name;
+  $('frame').src = g.iframe;
+  list.hidden = true; player.hidden = false;
+}
+function closePlayer(){
+  $('frame').src = 'about:blank';
+  player.hidden = true; list.hidden = false; current = null;
+}
+$('closePlayer').addEventListener('click', closePlayer);
+$('reload').addEventListener('click', () => { if (current) $('frame').src = current.iframe; });
+$('full').addEventListener('click', () => {
+  const f = $('frame');
+  (f.requestFullscreen || f.webkitRequestFullscreen || function(){}).call(f);
+});
+
+show();
+</script>
+</body>
+</html>
