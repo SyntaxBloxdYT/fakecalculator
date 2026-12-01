@@ -53,7 +53,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .tabs{display:flex;gap:6px;padding:8px 14px;background:#242426;border-bottom:1px solid #333;overflow-x:auto}
 .tabs button{background:#2f2f32;border-radius:16px;padding:6px 14px;font-size:13px;color:#bbb;white-space:nowrap}
 .tabs button.on{background:#d8d8dc;color:#1c1c1e}
-.card{position:relative;cursor:pointer}
+.card{position:relative;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 230px}
 .star{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.55);font-size:16px;line-height:30px;padding:0;color:#ccc}
 .star.on{color:#f5c542}
 .pick{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.6);border-radius:10px;padding:2px 8px;font-size:11px;color:#f5c542}
@@ -359,10 +359,21 @@ function countPlay(code){
 const NOIMG = 'data:image/svg+xml;utf8,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><rect width='200' height='200' fill='#2a2a2c'/><g fill='none' stroke='#6b6b70' stroke-width='6' stroke-linejoin='round'><rect x='55' y='60' width='90' height='70' rx='8'/><path d='M62 118l26-26 20 20 14-14 22 22'/><circle cx='122' cy='82' r='7'/></g><text x='100' y='160' font-family='sans-serif' font-size='18' fill='#8a8a90' text-anchor='middle'>No Image</text></svg>");
 const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n || 0);
 
+let drawT = 0;
 function draw(){
   if (list.hidden) return;
-  render($('search').value);
+  clearTimeout(drawT);
+  drawT = setTimeout(() => {
+    const g = $('grid'), top = g.scrollTop, n = shown;
+    render($('search').value);
+    while (shown < n && shown < view.length) more();
+    g.scrollTop = top;
+  }, 150);
 }
+$('grid').addEventListener('scroll', () => {
+  const g = $('grid');
+  if (g.scrollTop + g.clientHeight > g.scrollHeight - 700) more();
+}, { passive: true });
 function render(q){
   q = (q || '').trim().toLowerCase();
   const inSrv = GAMES;
@@ -383,14 +394,19 @@ function render(q){
     d.className = 'empty'; d.textContent = tab === 'fav' ? 'No favorites yet' : 'No results found';
     grid.appendChild(d); return;
   }
-  const pset = new Set(picks);
-  const frag = document.createDocumentFragment();
-  for (const g of items){
+  view = items; shown = 0; pset = new Set(picks);
+  grid.scrollTop = 0;
+  more();
+  fill();
+}
+let view = [], shown = 0, pset = new Set();
+const CHUNK = 40;
+function mk(g){
     const c = document.createElement('div');
     c.className = 'card'; c.tabIndex = 0; c.setAttribute('role', 'button');
     const img = document.createElement('div'); img.className = 'img';
     const im = document.createElement('img');
-    im.loading = 'lazy'; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = g.thumb;
+    im.loading = 'lazy'; im.decoding = 'async'; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = g.thumb;
     im.onerror = () => { im.onerror = null; im.src = NOIMG; };
     img.appendChild(im);
     const meta = document.createElement('div'); meta.className = 'meta';
@@ -409,9 +425,19 @@ function render(q){
     if (pset.has(g.code)){ const pk = document.createElement('span'); pk.className = 'pick'; pk.textContent = 'Pick'; c.appendChild(pk); }
     c.addEventListener('click', () => openGame(g));
     c.addEventListener('keydown', e => { if (e.key === 'Enter') openGame(g); });
-    frag.appendChild(c);
-  }
-  grid.appendChild(frag);
+    return c;
+}
+function more(){
+  if (shown >= view.length) return;
+  const frag = document.createDocumentFragment();
+  const end = Math.min(shown + CHUNK, view.length);
+  for (; shown < end; shown++) frag.appendChild(mk(view[shown]));
+  $('grid').appendChild(frag);
+}
+function fill(){
+  const g = $('grid');
+  let n = 0;
+  while (shown < view.length && g.scrollHeight < g.clientHeight + 600 && n++ < 10) more();
 }
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -429,11 +455,12 @@ function closeList(){
   list.hidden = true; calc.hidden = false; resetCalc(); zeros = 0;
 }
 $('closeList').addEventListener('click', closeList);
-$('search').addEventListener('input', e => render(e.target.value));
+let searchT = 0;
+$('search').addEventListener('input', e => { clearTimeout(searchT); const v = e.target.value; searchT = setTimeout(() => render(v), 120); });
 $('search').addEventListener('keydown', e => {
   if (e.key === 'Enter'){
     const q = e.target.value.trim();
-    const hit = GAMES.find(g => g.code === q) || (document.querySelectorAll('.card').length === 1 && GAMES.filter(g => g.name.toLowerCase().includes(q.toLowerCase()))[0]);
+    const hit = GAMES.find(g => g.code === q) || (view.length === 1 && view[0]);
     if (hit) openGame(hit);
   }
 });
