@@ -406,17 +406,27 @@ function render(q){
 }
 let view = [], shown = 0, pset = new Set();
 const CHUNK = 40;
+function noImg(im){ im.onerror = null; im.onload = null; im.src = NOIMG; }
+function sweep(){
+  if (list.hidden) return;
+  const now = Date.now();
+  document.querySelectorAll('#grid .img img').forEach(im => {
+    if (im.src.startsWith('data:')) return;
+    if (im.complete) { if (im.naturalWidth <= 2) noImg(im); }
+    else if (now - Number(im.dataset.t || now) > 8000) noImg(im);
+  });
+}
+setInterval(sweep, 1000);
 function mk(g){
     const c = document.createElement('div');
     c.className = 'card'; c.tabIndex = 0; c.setAttribute('role', 'button');
     const img = document.createElement('div'); img.className = 'img';
     const im = document.createElement('img');
-    const fail = () => { im.onerror = null; im.onload = null; im.src = NOIMG; };
     im.decoding = 'async'; im.alt = ''; im.referrerPolicy = 'no-referrer';
-    im.onerror = fail;
-    im.onload = () => { if (im.naturalWidth <= 2) fail(); };
+    im.dataset.t = String(Date.now());
+    im.onerror = () => noImg(im);
+    im.onload = () => { if (im.naturalWidth <= 2) noImg(im); };
     im.src = g.thumb;
-    setTimeout(() => { if (im.src !== NOIMG && (!im.complete || im.naturalWidth <= 2)) fail(); }, 8000);
     img.appendChild(im);
     const meta = document.createElement('div'); meta.className = 'meta';
     const n = document.createElement('div'); n.className = 'name'; n.textContent = g.name;
