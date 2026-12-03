@@ -286,6 +286,7 @@ html.nostats .stat{display:none}
     <button class="btn" id="reload">Reload</button>
     <button class="btn" id="newtab">New tab</button>
     <button class="btn" id="copyL">Copy link</button>
+    <button class="btn" id="setP">Settings</button>
     <button class="btn" id="full">Fullscreen</button>
   </div>
   <div id="gl" hidden><span>WebGL is not available in this browser, so some games may not run. Turn on hardware acceleration in your browser settings, update your browser, or use New tab.</span><button class="btn" id="glx">Dismiss</button></div>
@@ -486,8 +487,8 @@ $('sReset').addEventListener('click', () => {
   ['cm_set', 'cm_rate', 'cm_rep', 'cm_recent'].forEach(k => { try { localStorage.removeItem(k); } catch(e){} });
   S = Object.assign({}, DEF); myRate = {}; myRep = new Set(); recent = []; snap = null; applySet(); draw(true); toast('Local data reset');
 });
-$('setBtn').addEventListener('click', e => { e.stopPropagation(); $('set').hidden = !$('set').hidden; });
-document.addEventListener('click', e => { if (!$('set').hidden && !e.target.closest('#set') && e.target.id !== 'setBtn') $('set').hidden = true; });
+['setBtn', 'setP'].forEach(id => $(id).addEventListener('click', e => { e.stopPropagation(); $('set').hidden = !$('set').hidden; }));
+document.addEventListener('click', e => { if (!$('set').hidden && !e.target.closest('#set') && e.target.id !== 'setBtn' && e.target.id !== 'setP') $('set').hidden = true; });
 let toastT = 0;
 function toast(t){
   let el = $('toast'); if (el) el.remove();
