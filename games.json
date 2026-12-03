@@ -1,5 +1,12 @@
 [
  {
+  "code": "0001",
+  "name": "Kirigakure-so (Official)",
+  "iframe": "https://syntaxbloxdyt.github.io/kirigakure/",
+  "thumb": "https://syntaxbloxdyt.github.io/fakecalculator/kirigakure-thumb.jpg",
+  "feat": true
+ },
+ {
   "code": "1003",
   "name": "1 on 1 Soccer",
   "iframe": "https://math.geet.in.net/get/1v1-soccer/game.html",
