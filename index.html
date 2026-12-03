@@ -291,7 +291,7 @@ html.nostats .stat{display:none}
   <div id="gl" hidden><span>WebGL is not available in this browser, so some games may not run. Turn on hardware acceleration in your browser settings, update your browser, or use New tab.</span><button class="btn" id="glx">Dismiss</button></div>
   <div id="pbody">
     <iframe id="frame" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; accelerometer; gyroscope; magnetometer; xr-spatial-tracking; web-share; keyboard-map; microphone; camera; midi; screen-wake-lock; cross-origin-isolated; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>
-    <div id="pload"><div class="sp"></div><div>Loading…</div><div class="slow">Taking a while. Try Reload or New tab, or press Report broken so others can see it.</div></div>
+    <div id="pload"><div class="sp"></div><div>Loading…</div><div class="slow">Taking a while. Try Reload or New tab, or press Report broken.</div></div>
     <div class="shade"><i class="dk"></i><i class="wm"></i></div>
   </div>
 </div>
@@ -445,7 +445,7 @@ let ratings = {}, myRate = jget('cm_rate', {}), reports = {}, myRep = new Set(jg
 let online = { tot: null, per: {} };
 const likes = c => Math.max(favCounts[c] || 0, favs.has(c) ? 1 : 0);
 const rt = c => ratings[c] || { a: 0, n: 0 };
-const isDown = g => !!g.d || (reports[g.code] || 0) >= 3 || myRep.has(g.code);
+const isDown = g => !!g.d;
 const score = c => (plays[c] || 0) + likes(c) * 10 + Math.max(0, rt(c).a - 3) * rt(c).n * 6;
 const bayes = c => { const r = rt(c); return (r.a * r.n + 3.5 * 2) / (r.n + 2); };
 const saveFavs = () => jset('cm_favs', [...favs]);
@@ -548,7 +548,7 @@ function report(code){
   on ? myRep.add(code) : myRep.delete(code);
   reports[code] = Math.max(0, (reports[code] || 0) + (on ? 1 : -1));
   jset('cm_rep', [...myRep]); syncPlayer();
-  toast(on ? 'Reported. It will move to the bottom of the list.' : 'Report removed');
+  toast(on ? 'Reported. Thank you.' : 'Report removed');
   sb('/rest/v1/rpc/report_game', { p_device: device, p_code: code, p_on: on }).catch(() => {});
 }
 
@@ -672,6 +672,8 @@ function mk(g, i){
   s1.append(a1, b1);
   const s2 = document.createElement('div'); s2.className = 'stat';
   const a2 = document.createElement('span'); a2.textContent = g.code;
+  const rp = reports[g.code] || 0;
+  if (rp){ const w = document.createElement('span'); w.style.color = '#ffb454'; w.textContent = '⚠ ' + rp; a2.append(' ', w); }
   const b2 = document.createElement('span'); b2.className = 'on-n pl'; const on = online.per[g.code] || 0; b2.textContent = on ? '● ' + on : '';
   s2.append(a2, b2);
   meta.append(n, s1, s2);
@@ -762,7 +764,7 @@ function syncPlayer(){
   document.querySelectorAll('#stars button').forEach(b => { b.classList.toggle('on', Number(b.dataset.v) <= my); });
   $('ravg').textContent = r.n ? '★ ' + r.a.toFixed(1) + ' (' + r.n + ')' : 'No ratings';
   $('likeP').classList.toggle('on', favs.has(c)); $('likeP').textContent = (favs.has(c) ? 'Liked ' : 'Like ') + fmtN(likes(c));
-  $('repP').classList.toggle('on', myRep.has(c)); $('repP').textContent = myRep.has(c) ? 'Reported' : 'Report broken';
+  $('repP').classList.toggle('on', myRep.has(c)); const rc = reports[c] || 0; $('repP').textContent = (myRep.has(c) ? 'Reported' : 'Report broken') + (rc ? ' · ' + rc : '');
   showOnline();
 }
 function openGame(g){
