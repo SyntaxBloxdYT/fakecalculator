@@ -562,7 +562,7 @@ const bayes = c => { const r = rt(c); return (r.a * r.n + 3.5 * 2) / (r.n + 2); 
 const saveFavs = () => jset('cm_favs', [...favs]);
 let snap = null;
 function takeSnap(){
-  snap = { pop: {}, top: {}, wk: {}, down: new Set(), fav: new Set(favs), rec: recent.slice() };
+  snap = { on: Object.assign({}, online.per), pop: {}, top: {}, wk: {}, down: new Set(), fav: new Set(favs), rec: recent.slice() };
   GAMES.forEach(g => { snap.pop[g.code] = score(g.code); snap.wk[g.code] = weekly[g.code] || 0; snap.top[g.code] = bayes(g.code); if (isDown(g)) snap.down.add(g.code); });
 }
 
@@ -673,8 +673,10 @@ function pulse(){
   const hb = sb('/rest/v1/rpc/heartbeat', { p_device: device, p_code: current ? current.code : null }).catch(() => {});
   if (!document.hidden){
     hb.then(() => sb('/rest/v1/rpc/get_online', {})).then(rows => {
+      const first = online.tot == null;
       online = { tot: 0, per: {} };
       rows.forEach(r => { const n = Number(r.n); online.tot += n; if (r.game_code) online.per[r.game_code] = n; });
+      if (first && !list.hidden && $('grid').scrollTop < 40){ snap = null; render($('search').value); }
       showOnline();
     }).catch(() => {});
   }
@@ -819,9 +821,14 @@ function render(q, keep){
   else if (tab === 'pop') items = items.slice().sort((a, b) => snap.pop[b.code] - snap.pop[a.code]);
   else if (tab === 'top') items = items.slice().sort(by.rating);
   else if (tab === 'week') items = items.slice().sort((a, b) => snap.wk[b.code] - snap.wk[a.code]);
+  if (tab !== 'recent' && tab !== 'fav'){
+    const hot = g => g.f ? 2 : (snap.on[g.code] > 0 ? 1 : 0);
+    const live = items.filter(g => hot(g) === 1).sort((a, b) => snap.on[b.code] - snap.on[a.code]);
+    items = items.filter(g => hot(g) === 2).concat(live, items.filter(g => hot(g) === 0));
+  }
   if (tab !== 'recent') items = items.filter(g => !snap.down.has(g.code)).concat(items.filter(g => snap.down.has(g.code)));
   todayBanner(q);
-  if (tab === 'pop' || tab === 'all' || tab === 'top') items = items.filter(g => g.f).concat(items.filter(g => !g.f));
+  if (tab === 'pop' || tab === 'all' || tab === 'top') items = items.filter(g => g.f && !snap.down.has(g.code)).concat(items.filter(g => !(g.f && !snap.down.has(g.code))));
   const grid = $('grid');
   grid.textContent = '';
   $('count').textContent = items.length + ' / ' + GAMES.length;
