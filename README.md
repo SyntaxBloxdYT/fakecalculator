@@ -8,3 +8,5 @@ Raw link: https://raw.githubusercontent.com/SyntaxBloxdYT/fakecalculator/main/ga
 
 
 `games.json` extra fields: `feat: true` pins a game to the top as Official; `down: true` moves it to the bottom.
+
+`p` in games.json: 1 = two-player, 2 = online multiplayer (used by the Players filter).
